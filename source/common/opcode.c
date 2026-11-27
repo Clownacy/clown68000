@@ -26,6 +26,9 @@ static Instruction GetInstruction(const SplitOpcode *opcode)
 
 	switch ((opcode->raw >> 12) & 0xF)
 	{
+		default:
+			CC_UNREACHABLE;
+			/* Fallthrough */
 		case 0x0:
 			if (opcode->bit_8)
 			{
@@ -37,6 +40,9 @@ static Instruction GetInstruction(const SplitOpcode *opcode)
 				{
 					switch (opcode->bits_6_and_7)
 					{
+						default:
+							CC_UNREACHABLE;
+							/* Fallthrough */
 						case 0:
 							instruction = INSTRUCTION_BTST_DYNAMIC;
 							break;
@@ -112,6 +118,9 @@ static Instruction GetInstruction(const SplitOpcode *opcode)
 					case 4:
 						switch (opcode->bits_6_and_7)
 						{
+							default:
+								CC_UNREACHABLE;
+								/* Fallthrough */
 							case 0:
 								instruction = INSTRUCTION_BTST_STATIC;
 								break;
@@ -273,6 +282,9 @@ static Instruction GetInstruction(const SplitOpcode *opcode)
 			{
 				switch (opcode->primary_register)
 				{
+					default:
+						CC_UNREACHABLE;
+						/* Fallthrough */
 					case 0:
 						instruction = INSTRUCTION_RESET;
 						break;
@@ -445,21 +457,24 @@ static Instruction GetInstruction(const SplitOpcode *opcode)
 			}
 			else
 			{
-				switch (opcode->raw & 0x0018)
+				switch ((opcode->raw >> 3) & 3)
 				{
-					case 0x0000:
+					default:
+						CC_UNREACHABLE;
+						/* Fallthrough */
+					case 0:
 						instruction = INSTRUCTION_ASD_REGISTER;
 						break;
 
-					case 0x0008:
+					case 1:
 						instruction = INSTRUCTION_LSD_REGISTER;
 						break;
 
-					case 0x0010:
+					case 2:
 						instruction = INSTRUCTION_ROXD_REGISTER;
 						break;
 
-					case 0x0018:
+					case 3:
 						instruction = INSTRUCTION_ROD_REGISTER;
 						break;
 				}

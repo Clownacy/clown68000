@@ -369,7 +369,7 @@ static void DecodeMemoryAddressMode(Stuff* const stuff, DecodedMemoryAddressMode
 			break;
 
 		default:
-			assert(cc_false);
+			CC_UNREACHABLE;
 			/* Fallthrough */
 		case 1:
 			decoded_memory_address_mode->read = ReadByte;
@@ -518,7 +518,7 @@ static void DecodeAddressMode(Stuff* const stuff, DecodedAddressMode* const deco
 			decoded_address_mode->type = DECODED_ADDRESS_MODE_TYPE_REGISTER;
 			decoded_address_mode->data.reg.address = &(address_mode == ADDRESS_MODE_ADDRESS_REGISTER ? state->address_registers : state->data_registers)[address_mode_register];
 			decoded_address_mode->data.reg.operation_size_bitmask = (0xFFFFFFFF >> (32 - operation_size_in_bytes * 8));
-			break;
+			return;
 
 		case ADDRESS_MODE_ADDRESS_REGISTER_INDIRECT:
 		case ADDRESS_MODE_ADDRESS_REGISTER_INDIRECT_WITH_POSTINCREMENT:
@@ -529,36 +529,33 @@ static void DecodeAddressMode(Stuff* const stuff, DecodedAddressMode* const deco
 			/* Memory access */
 			decoded_address_mode->type = DECODED_ADDRESS_MODE_TYPE_MEMORY;
 			DecodeMemoryAddressMode(stuff, &decoded_address_mode->data.memory, operation_size_in_bytes, address_mode, address_mode_register);
-			break;
+			return;
 	}
+
+	CC_UNREACHABLE;
 }
 
 static cc_u32f GetValueUsingDecodedAddressMode(Stuff *stuff, DecodedAddressMode *decoded_address_mode)
 {
-	cc_u32f value = 0;
-
 	Clown68000_State* const state = stuff->state;
 
 	switch (decoded_address_mode->type)
 	{
 		case DECODED_ADDRESS_MODE_TYPE_REGISTER:
-			value = *decoded_address_mode->data.reg.address & decoded_address_mode->data.reg.operation_size_bitmask;
-			break;
+			return *decoded_address_mode->data.reg.address & decoded_address_mode->data.reg.operation_size_bitmask;
 
 		case DECODED_ADDRESS_MODE_TYPE_MEMORY:
-			value = decoded_address_mode->data.memory.read(stuff, decoded_address_mode->data.memory.address);
-			break;
+			return decoded_address_mode->data.memory.read(stuff, decoded_address_mode->data.memory.address);
 
 		case DECODED_ADDRESS_MODE_TYPE_STATUS_REGISTER:
-			value = state->status_register;
-			break;
+			return state->status_register;
 
 		case DECODED_ADDRESS_MODE_TYPE_CONDITION_CODE_REGISTER:
-			value = state->status_register & 0xFF;
-			break;
+			return state->status_register & 0xFF;
 	}
 
-	return value;
+	CC_UNREACHABLE;
+	return 0;
 }
 
 static void SetValueUsingDecodedAddressMode(Stuff *stuff, DecodedAddressMode *decoded_address_mode, cc_u32f value)
@@ -572,23 +569,24 @@ static void SetValueUsingDecodedAddressMode(Stuff *stuff, DecodedAddressMode *de
 			const cc_u32f destination_value = *decoded_address_mode->data.reg.address;
 			const cc_u32f operation_size_bitmask = decoded_address_mode->data.reg.operation_size_bitmask;
 			*decoded_address_mode->data.reg.address = (value & operation_size_bitmask) | (destination_value & ~operation_size_bitmask);
-			break;
+			return;
 		}
 
 		case DECODED_ADDRESS_MODE_TYPE_MEMORY:
 			decoded_address_mode->data.memory.write(stuff, decoded_address_mode->data.memory.address, value);
-			break;
+			return;
 
 		case DECODED_ADDRESS_MODE_TYPE_STATUS_REGISTER:
 			SetSupervisorMode(state, (value & STATUS_SUPERVISOR) != 0);
 			state->status_register = value & STATUS_REGISTER_MASK;
-
-			break;
+			return;
 
 		case DECODED_ADDRESS_MODE_TYPE_CONDITION_CODE_REGISTER:
 			state->status_register = (state->status_register & ~CONDITION_CODE_REGISTER_MASK) | (value & CONDITION_CODE_REGISTER_MASK);
-			break;
+			return;
 	}
+
+	CC_UNREACHABLE;
 }
 
 static cc_bool IsOpcodeConditionTrue(Clown68000_State *state, cc_u16f opcode)
@@ -665,7 +663,7 @@ static cc_bool IsOpcodeConditionTrue(Clown68000_State *state, cc_u16f opcode)
 			return zero || negative != overflow;
 	}
 
-	assert(cc_false);
+	CC_UNREACHABLE;
 	return cc_false;
 }
 
@@ -817,18 +815,21 @@ static void SetSize_LongwordRegisterByteMemory(Stuff* const stuff)
 
 static void SetSize_Move(Stuff* const stuff)
 {
-	switch (stuff->opcode.raw & 0x3000)
+	switch ((stuff->opcode.raw >> 12) & 3)
 	{
-		case 0x0000: /* TODO: Verify this. */
-		case 0x1000:
+		default:
+			CC_UNREACHABLE;
+			/* Fallthrough */
+		case 0: /* TODO: Verify this. */
+		case 1:
 			stuff->operation_size = 1;
 			break;
 
-		case 0x2000:
+		case 2:
 			stuff->operation_size = 4; /* Yup, this isn't a typo. */
 			break;
 
-		case 0x3000:
+		case 3:
 			stuff->operation_size = 2;
 			break;
 	}
@@ -1277,6 +1278,9 @@ static void Action_MOVEP(Stuff* const stuff)
 
 	switch (stuff->opcode.bits_6_and_7)
 	{
+		default:
+			CC_UNREACHABLE;
+			/* Fallthrough */
 		case 0:
 			/* Memory to register (word) */
 			state->data_registers[stuff->opcode.secondary_register] &= ~0xFFFFul;
@@ -2165,6 +2169,9 @@ static void Action_EXG(Stuff* const stuff)
 	switch (stuff->opcode.raw & 0x00F8)
 	{
 		/* TODO: What should happen when an invalid bit pattern occurs? */
+		default:
+			CC_UNREACHABLE;
+			/* Fallthrough */
 		case 0x0040:
 			temp = state->data_registers[stuff->opcode.secondary_register];
 			state->data_registers[stuff->opcode.secondary_register] = state->data_registers[stuff->opcode.primary_register];
@@ -2413,6 +2420,12 @@ cc_u32f Clown68000_DoCycles(Clown68000_State *state, const Clown68000_ReadWriteC
 		as possible (for efficiency's sake), so we call it outside the loop instead. */
 	switch (clown68000_setjmp(stuff.exception.context))
 	{
+		default:
+			CC_UNREACHABLE;
+			/* Fallthrough */
+		case 0:
+			break;
+
 		case 1:
 			/* Group 0 exception. */
 			/* Handled elsewhere. */
