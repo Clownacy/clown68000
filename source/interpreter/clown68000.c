@@ -736,6 +736,8 @@ static void StandardInstructionExecutionTime(Stuff* const stuff)
 
 static void StandardInstructionExecutionTimeQuick(Stuff* const stuff)
 {
+	SingleOperandInstructionExecutionTimeCommon(stuff);
+
 	if (stuff->opcode.primary_address_mode == ADDRESS_MODE_ADDRESS_REGISTER || (stuff->operation_size == 4 && stuff->destination_decoded_address_mode.type == DECODED_ADDRESS_MODE_TYPE_REGISTER))
 		stuff->cycles_left_in_instruction += 2;
 }
@@ -1176,14 +1178,19 @@ static void Action_SUBA(Stuff* const stuff)
 static void Action_SUBQ(Stuff* const stuff)
 {
 	stuff->source_value = ((stuff->opcode.secondary_register - 1u) & 7u) + 1u; /* A little math trick to turn 0 into 8. */
-	Action_SUB(stuff);
+	Action_SUBCommon(stuff);
 
 	StandardInstructionExecutionTimeQuick(stuff);
 }
 
-static void Action_ADD(Stuff* const stuff)
+static void Action_ADDCommon(Stuff* const stuff)
 {
 	stuff->result_value = stuff->destination_value + stuff->source_value;
+}
+
+static void Action_ADD(Stuff* const stuff)
+{
+	Action_ADDCommon(stuff);
 
 	StandardInstructionExecutionTime(stuff);
 }
@@ -1197,7 +1204,7 @@ static void Action_ADDA(Stuff* const stuff)
 static void Action_ADDQ(Stuff* const stuff)
 {
 	stuff->source_value = ((stuff->opcode.secondary_register - 1u) & 7u) + 1u; /* A little math trick to turn 0 into 8. */
-	Action_ADD(stuff);
+	Action_ADDCommon(stuff);
 
 	StandardInstructionExecutionTimeQuick(stuff);
 }
