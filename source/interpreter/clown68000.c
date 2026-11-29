@@ -1733,9 +1733,14 @@ static void Action_MOVEM(Stuff* const stuff)
 			{
 				/* Memory to register */
 				if (is_longword)
+				{
 					state->data_registers[i] = ReadLongWord(stuff, memory_address);
+				}
 				else
-					state->data_registers[i] = CC_SIGN_EXTEND_ULONG(15, ReadWord(stuff, memory_address));
+				{
+					state->data_registers[i] = ReadWord(stuff, memory_address);
+					state->data_registers[i] = CC_SIGN_EXTEND_ULONG(15, state->data_registers[i]);
+				}
 			}
 			else
 			{
@@ -1764,9 +1769,14 @@ static void Action_MOVEM(Stuff* const stuff)
 			{
 				/* Memory to register */
 				if (is_longword)
+				{
 					state->address_registers[i] = ReadLongWord(stuff, memory_address);
+				}
 				else
-					state->address_registers[i] = CC_SIGN_EXTEND_ULONG(15, ReadWord(stuff, memory_address)) & 0xFFFFFFFF;
+				{
+					state->address_registers[i] = ReadWord(stuff, memory_address);
+					state->address_registers[i] = CC_SIGN_EXTEND_ULONG(15, state->address_registers[i]) & 0xFFFFFFFF;
+				}
 			}
 			else
 			{
